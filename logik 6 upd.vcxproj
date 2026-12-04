@@ -21,8 +21,8 @@
   <PropertyGroup Label="Globals">
     <VCProjectVersion>17.0</VCProjectVersion>
     <Keyword>Win32Proj</Keyword>
-    <ProjectGuid>{7e29f58e-f6ca-44a7-8e9b-cdb33c141630}</ProjectGuid>
-    <RootNamespace>logik6</RootNamespace>
+    <ProjectGuid>{d921141e-fbe6-48fe-81ce-d3a1d1472151}</ProjectGuid>
+    <RootNamespace>logik6upd</RootNamespace>
     <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
@@ -123,7 +123,7 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="logik 6.cpp" />
+    <ClCompile Include="logik 6 upd.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

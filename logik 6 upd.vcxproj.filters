@@ -15,7 +15,7 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="logik 6.cpp">
+    <ClCompile Include="logik 6 upd.cpp">
       <Filter>Исходные файлы</Filter>
     </ClCompile>
   </ItemGroup>
