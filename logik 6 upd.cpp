@@ -91,19 +91,7 @@ void freeGraph(Graph* g) {
     free(g);
 }
 
-// 1) Генерация количества вершин с заданной вероятностью probVert (0..100%)
-int generateVertexCount(int maxN, int probVert) {
-    int count = 0;
-    for (int i = 0; i < maxN; i++) {
-        if ((rand() % 100) < probVert) {
-            count++;
-        }
-    }
-    if (count < 2) count = 2; // Минимум 2 вершины для корректной работы операций
-    return count;
-}
-
-// 1) Генерация рёбер с произвольной вероятностью probEdge (0..100%)
+// 1) Генерация рёбер с заданной вероятностью probEdge (0..100%)
 void generateRandomGraph(Graph* g, int probEdge) {
     for (int i = 0; i < g->n; i++) {
         g->mat[i][i] = 0;
@@ -206,7 +194,7 @@ Graph* identifyMatrix(Graph* g, int u, int v, int allowLoop) {
     return res;
 }
 
-// 3) Расщепление (клонирование) вершины u с делением рёбер ровно пополам (матрица)
+// 3) Расщепление (клонирование) вершины u с копированием всех связей (матрица)
 Graph* splitMatrix(Graph* g, int u) {
     int newN = g->n + 1;
     int vNew = newN - 1;
@@ -218,46 +206,32 @@ Graph* splitMatrix(Graph* g, int u) {
     sprintf(res->labels[u], "%s'", g->labels[u]);
     sprintf(res->labels[vNew], "%s''", g->labels[u]);
 
-    // Копируем все рёбра, не инцидентные вершине u
+    // Копируем всю исходную матрицу смежности (все изначальные связи сохраняются у v')
     for (int i = 0; i < g->n; i++) {
         for (int j = 0; j < g->n; j++) {
-            if (i != u && j != u) {
-                res->mat[i][j] = g->mat[i][j];
-            }
+            res->mat[i][j] = g->mat[i][j];
         }
     }
 
-    // Считаем общее количество смежных вершин (степень u без петли)
+    // Копируем все связи вершины u в её клон v''
     int deg = 0;
     for (int j = 0; j < g->n; j++) {
-        if (j != u && g->mat[u][j]) deg++;
-    }
-
-    int half = deg / 2;
-    int count = 0;
-    // Первая половина рёбер идёт вершине v', вторая половина — клону v''
-    for (int j = 0; j < g->n; j++) {
-        if (j != u && g->mat[u][j]) {
-            if (count < half) {
-                res->mat[u][j] = res->mat[j][u] = 1;
+        if (j == u) {
+            if (g->mat[u][u]) {
+                res->mat[vNew][vNew] = 1; // Сохраняем петлю, если была
             }
-            else {
-                res->mat[vNew][j] = res->mat[j][vNew] = 1;
-            }
-            count++;
         }
-    }
-
-    // Если у u была петля, сохраняем её на v'
-    if (g->mat[u][u]) {
-        res->mat[u][u] = 1;
+        else if (g->mat[u][j]) {
+            res->mat[vNew][j] = res->mat[j][vNew] = 1;
+            deg++;
+        }
     }
 
     // Соединяем обе вершины ребром
     res->mat[u][vNew] = res->mat[vNew][u] = 1;
 
-    printf("  [Матрица] Всего инцидентных рёбер было: %d -> к %s ушло %d, к %s ушло %d (+ ребро между ними).\n",
-        deg, res->labels[u], half, res->labels[vNew], deg - half);
+    printf("  [Матрица] У вершины было %d смежных вершин -> все связи скопированы для %s и %s (+ ребро между ними).\n",
+        deg, res->labels[u], res->labels[vNew]);
 
     return res;
 }
@@ -328,7 +302,7 @@ Graph* identifyAdjList(Graph* g, int u, int v, int allowLoop) {
     return res;
 }
 
-// 3) Расщепление (клонирование) вершины u с делением рёбер ровно пополам (списки смежности)
+// 3) Расщепление (клонирование) вершины u с копированием всех связей (списки смежности)
 Graph* splitAdjList(Graph* g, int u) {
     int newN = g->n + 1;
     int vNew = newN - 1;
@@ -338,44 +312,32 @@ Graph* splitAdjList(Graph* g, int u) {
     sprintf(res->labels[u], "%s'", g->labels[u]);
     sprintf(res->labels[vNew], "%s''", g->labels[u]);
 
-    // Копируем все связи, не касающиеся u
+    // Копируем все существующие связи графа и добавляем связи к клону vNew для соседей u
     for (int i = 0; i < g->n; i++) {
-        if (i == u) continue;
+        int connectedToU = 0;
         Node* curr = g->adj[i];
         while (curr) {
-            if (curr->vertex != u) {
-                addEdgeToList(&res->adj[i], curr->vertex);
+            addEdgeToList(&res->adj[i], curr->vertex);
+            if (i != u && curr->vertex == u) {
+                connectedToU = 1;
             }
             curr = curr->next;
         }
+        if (connectedToU) {
+            addEdgeToList(&res->adj[i], vNew);
+        }
     }
 
-    // Считаем количество соседей u
+    // Копируем все связи вершины u в её клон vNew
     int deg = 0;
     Node* curr = g->adj[u];
     while (curr) {
-        if (curr->vertex != u) deg++;
-        curr = curr->next;
-    }
-
-    int half = deg / 2;
-    int count = 0;
-    curr = g->adj[u];
-    while (curr) {
-        int neighbor = curr->vertex;
-        if (neighbor == u) {
-            addEdgeToList(&res->adj[u], u); // Сохраняем петлю, если была
+        if (curr->vertex == u) {
+            addEdgeToList(&res->adj[vNew], vNew); // Сохраняем петлю, если была
         }
         else {
-            if (count < half) {
-                addEdgeToList(&res->adj[u], neighbor);
-                addEdgeToList(&res->adj[neighbor], u);
-            }
-            else {
-                addEdgeToList(&res->adj[vNew], neighbor);
-                addEdgeToList(&res->adj[neighbor], vNew);
-            }
-            count++;
+            addEdgeToList(&res->adj[vNew], curr->vertex);
+            deg++;
         }
         curr = curr->next;
     }
@@ -384,8 +346,8 @@ Graph* splitAdjList(Graph* g, int u) {
     addEdgeToList(&res->adj[u], vNew);
     addEdgeToList(&res->adj[vNew], u);
 
-    printf("  [Списки] Всего инцидентных рёбер было: %d -> к %s ушло %d, к %s ушло %d (+ ребро между ними).\n",
-        deg, res->labels[u], half, res->labels[vNew], deg - half);
+    printf("  [Списки] У вершины было %d смежных вершин -> все связи скопированы для %s и %s (+ ребро между ними).\n",
+        deg, res->labels[u], res->labels[vNew]);
 
     return res;
 }
@@ -498,26 +460,21 @@ int main() {
     setlocale(LC_ALL, "Russian");
     srand((unsigned int)time(NULL));
 
-    int maxN1, maxN2, probVert, probEdge;
+    int n1, n2, probEdge;
 
     printf("==========================================================\n");
     printf("   ЛАБОРАТОРНАЯ РАБОТА №6: ОПЕРАЦИИ НАД ГРАФАМИ\n");
     printf("==========================================================\n\n");
 
-    printf("Введите макс. количество вершин графа G1 (например, 5): ");
-    if (scanf("%d", &maxN1) != 1 || maxN1 < 2) maxN1 = 5;
-    printf("Введите макс. количество вершин графа G2 (например, 5): ");
-    if (scanf("%d", &maxN2) != 1 || maxN2 < 2) maxN2 = 5;
-
-    printf("Введите вероятность появления вершины (0..100%%, 100 = все вершины): ");
-    if (scanf("%d", &probVert) != 1 || probVert < 0 || probVert > 100) probVert = 100;
+    printf("Введите количество вершин графа G1 (например, 5): ");
+    if (scanf("%d", &n1) != 1 || n1 < 2) n1 = 5;
+    printf("Введите количество вершин графа G2 (например, 5): ");
+    if (scanf("%d", &n2) != 1 || n2 < 2) n2 = 5;
 
     printf("Введите вероятность появления ребра (0..100%%): ");
     if (scanf("%d", &probEdge) != 1 || probEdge < 0 || probEdge > 100) probEdge = 50;
 
-    int n1 = generateVertexCount(maxN1, probVert);
-    int n2 = generateVertexCount(maxN2, probVert);
-    printf("\nСгенерировано вершин -> G1: %d, G2: %d (вероятность ребра: %d%%)\n", n1, n2, probEdge);
+    printf("\nСоздано вершин -> G1: %d, G2: %d (вероятность появления ребра: %d%%)\n", n1, n2, probEdge);
 
     // ================== ЗАДАНИЕ 1 и 1* ==================
     printf("\n==================== ЗАДАНИЕ 1 и 1* ====================\n");
@@ -560,10 +517,12 @@ int main() {
         printf("Некорректные номера вершин!\n");
     }
     else {
+        int tempAdded = 0;
         if (G1->mat[u - 1][v - 1] == 0) {
             printf("Между v%d и v%d нет ребра. Добавим его временно для демонстрации стягивания.\n", u, v);
             G1->mat[u - 1][v - 1] = G1->mat[v - 1][u - 1] = 1;
             matrixToAdjList(G1);
+            tempAdded = 1;
         }
         Graph* gContractMat = identifyMatrix(G1, u - 1, v - 1, 0); // allowLoop = 0
         printMatrix(gContractMat, "Результат стягивания ребра (матрица)");
@@ -572,10 +531,15 @@ int main() {
         printAdjList(gContractList, "Результат стягивания ребра (списки)");
         freeGraph(gContractMat);
         freeGraph(gContractList);
+
+        if (tempAdded) {
+            G1->mat[u - 1][v - 1] = G1->mat[v - 1][u - 1] = 0;
+            matrixToAdjList(G1);
+        }
     }
 
-    // --- 2в: Расщепление / клонирование вершины (рёбра делятся пополам) ---
-    printf("\n[2в] РАСЩЕПЛЕНИЕ (КЛОНИРОВАНИЕ) ВЕРШИНЫ в графе G1 (рёбра пополам)\n");
+    // --- 2в: Расщепление / клонирование вершины (копирование связей) ---
+    printf("\n[2в] РАСЩЕПЛЕНИЕ (КЛОНИРОВАНИЕ) ВЕРШИНЫ в графе G1 (копирование связей)\n");
     printf("Введите номер вершины (от 1 до %d): ", G1->n);
     scanf("%d", &u);
     if (u < 1 || u > G1->n) {
